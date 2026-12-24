@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Admin Panel | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Admin Panel</h1>
+            <p>Platform activity, students, job listings and aptitude questions. Student resumes are not visible here.
+            </p>
+        </div>
+        <div class="tabs"><button class="on" data-t="over">Overview</button><button
+                data-t="users">Students</button><button data-t="jobs">Job listings</button><button data-t="qs">Aptitude
+                questions</button></div>
+        <div id="over"></div>
+        <div id="users" class="hidden"></div>
+        <div id="jobs" class="hidden"></div>
+        <div id="qs" class="hidden"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        requireAdmin(); mountLayout("admin");
+        const labels = {
+            resume: "Resume analyses", ats: "ATS checks", skillgap: "Skill gap reports", interview_questions: "Question sets",
+            interview_feedback: "Answers reviewed", mock_interview: "Mock interviews", coding: "Code reviews", aptitude: "Aptitude tests"
+        };
+
+        document.querySelector(".tabs").addEventListener("click", (e) => {
+            const t = e.target.dataset.t; if (!t) return;
+            document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b === e.target));
+            ["over", "users", "jobs", "qs"].forEach((id) => $(id).classList.toggle("hidden", id !== t));
+            ({ over: loadOverview, users: loadUsers, jobs: loadJobs, qs: loadQs })[t]();
+        });
+
+        async function loadOverview() {
+            try {
+                const s = await api("/api/admin/stats"), max = Math.max(1, ...Object.values(s.activity));
+                $("over").innerHTML = `<div class="grid grid-4">
+      <div class="card stat"><b>${s.students}</b><span>Students</span></div>
+      <div class="card stat"><b>${s.avg_resume_score ?? "-"}</b><span>Average resume score</span></div>
+      <div class="card stat"><b>${s.total_activity}</b><span>Total AI activities</span></div>
+      <div class="card stat"><b>${s.jobs} / ${s.questions}</b><span>Jobs / aptitude questions</span></div></div>
+      <div class="card" style="margin-top:16px"><h3 style="margin-bottom:12px">Activity by feature</h3>${Object.entries(labels).map(([k, n]) =>
+                    `<div style="margin-bottom:12px"><div class="row between small"><span>${n}</span><b>${s.activity[k] || 0}</b></div><div class="bar"><i style="width:${(s.activity[k] || 0) / max * 100}%"></i></div></div>`).join("")}</div>`;
+            } catch (e) { toast(e.message); }
+        }
+
+        async function loadUsers() {
+            try {
+                const list = await api("/api/admin/users");
+                $("users").innerHTML = `<div class="card scroll"><table><tr><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th></th></tr>${list.map((u) =>
+                    `<tr><td>${esc(u.name)}</td><td>${esc(u.email)}</td><td>${esc(u.role)}</td><td>${esc(u.created_at.slice(0, 10))}</td>
+      <td>${u.role === "admin" ? "" : `<button class="btn danger sm" data-del="${esc(u.id)}">Delete</button>`}</td></tr>`).join("")}</table></div>`;
+            } catch (e) { toast(e.message); }
+        }
+        $("users").addEventListener("click", async (e) => {
+            if (!e.target.dataset.del || !confirm("Delete this student and all their data?")) return;
+            try { await api("/api/admin/users/" + e.target.dataset.del, { method: "DELETE" }); loadUsers(); } catch (err) { toast(err.message); }
+        });
+
+        async function loadJobs() {
+            try {
+                const d = await api("/api/jobs");
+                $("jobs").innerHTML = `<form class="card" id="jf" style="margin-bottom:16px"><h3 style="margin-bottom:12px">Add a job listing</h3><div class="error" id="jerr"></div>
+      <div class="grid grid-3"><div class="field"><label>Title</label><input name="title" required maxlength="120"></div>
+      <div class="field"><label>Company</label><input name="company" required maxlength="120"></div>
+      <div class="field"><label>Location</label><input name="location" maxlength="80" value="Remote"></div>
+      <div class="field"><label>Type</label><select name="type"><option>Internship</option><option>Full-time</option></select></div>
+      <div class="field"><label>Required skills (comma separated)</label><input name="skills" required placeholder="Python, Flask, SQL"></div>
+      <div class="field"><label>Apply link (https://...)</label><input name="apply_url" type="url" required></div></div>
+      <div class="field"><label>Description</label><textarea name="description" rows="2" maxlength="600"></textarea></div><button class="btn">Add listing</button></form>
+      <div class="card scroll"><table><tr><th>Title</th><th>Company</th><th>Skills</th><th></th></tr>${d.jobs.map((j) =>
+                    `<tr><td>${esc(j.title)}</td><td>${esc(j.company)}</td><td>${esc(j.skills.join(", "))}</td><td><button class="btn danger sm" data-del="${esc(j.id)}">Remove</button></td></tr>`).join("")}</table></div>`;
+            } catch (e) { toast(e.message); }
+        }
+        $("jobs").addEventListener("submit", async (e) => {
+            e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+            try { await api("/api/admin/jobs", { method: "POST", body: f }); toast("Listing added", "ok"); loadJobs(); }
+            catch (err) { showError("jerr", err.message); }
+        });
+        $("jobs").addEventListener("click", async (e) => {
+            if (!e.target.dataset.del || !confirm("Remove this listing?")) return;
+            try { await api("/api/admin/jobs/" + e.target.dataset.del, { method: "DELETE" }); loadJobs(); } catch (err) { toast(err.message); }
+        });
+
+        async function loadQs() {
+            try {
+                const list = await api("/api/admin/questions");
+                $("qs").innerHTML = `<form class="card" id="qf" style="margin-bottom:16px"><h3 style="margin-bottom:12px">Add an aptitude question</h3><div class="error" id="qerr"></div>
+      <div class="field"><label>Topic</label><select name="topic"><option>Quantitative</option><option>Reasoning</option><option>Verbal</option></select></div>
+      <div class="field"><label>Question</label><textarea name="question" rows="2" required maxlength="500"></textarea></div>
+      <div class="grid grid-2">${[1, 2, 3, 4].map((n) => `<div class="field"><label>Option ${n}</label><input name="o${n}" required maxlength="150"></div>`).join("")}</div>
+      <div class="grid grid-2"><div class="field"><label>Correct option</label><select name="answer"><option value="0">Option 1</option><option value="1">Option 2</option><option value="2">Option 3</option><option value="3">Option 4</option></select></div>
+      <div class="field"><label>Explanation</label><input name="explanation" maxlength="400"></div></div><button class="btn">Add question</button></form>
+      <div class="card scroll"><p class="muted small" style="margin-bottom:8px">${list.length} questions in the bank</p><table><tr><th>Topic</th><th>Question</th><th></th></tr>${list.map((q) =>
+                    `<tr><td>${esc(q.topic)}</td><td>${esc(q.question)}</td><td><button class="btn danger sm" data-del="${esc(q.id)}">Remove</button></td></tr>`).join("")}</table></div>`;
+            } catch (e) { toast(e.message); }
+        }
+        $("qs").addEventListener("submit", async (e) => {
+            e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
+            const body = { topic: f.topic, question: f.question, options: [f.o1, f.o2, f.o3, f.o4], answer: Number(f.answer), explanation: f.explanation };
+            try { await api("/api/admin/questions", { method: "POST", body }); toast("Question added", "ok"); loadQs(); }
+            catch (err) { showError("qerr", err.message); }
+        });
+        $("qs").addEventListener("click", async (e) => {
+            if (!e.target.dataset.del || !confirm("Remove this question?")) return;
+            try { await api("/api/admin/questions/" + e.target.dataset.del, { method: "DELETE" }); loadQs(); } catch (err) { toast(err.message); }
+        });
+        loadOverview();
+    </script>
+</body>
+
+</html>

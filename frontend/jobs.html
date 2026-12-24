@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Jobs and Internships | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Jobs and Internships</h1>
+            <p>Listings are added by the platform admin. "Matched for you" compares each job's required skills with the
+                text of your saved resume.</p>
+        </div>
+
+        <div class="tabs" role="tablist"><button class="on" id="tabRec">Matched for you</button><button id="tabAll">All
+                listings</button></div>
+        <div id="searchRow" class="row hidden" style="margin-bottom:16px">
+            <input id="q" placeholder="Search by title, company or skill" style="max-width:340px"
+                aria-label="Search jobs">
+            <select id="type" style="max-width:180px" aria-label="Job type">
+                <option value="">All types</option>
+                <option>Internship</option>
+                <option>Full-time</option>
+            </select>
+        </div>
+        <div class="notice hidden" id="noResume">Upload your resume to see matches. <a href="resume.html">Upload
+                resume</a></div>
+        <div id="list" class="stack"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("jobs");
+        let mode = "rec";
+
+        function card(j) {
+            const match = j.match_percent !== undefined
+                ? `<div style="min-width:120px;text-align:right"><b style="font-family:var(--head);font-size:24px">${j.match_percent}%</b><div class="small muted">skill match</div></div>` : "";
+            return `<div class="card"><div class="row between" style="align-items:flex-start">
+      <div><h3>${esc(j.title)}</h3><div class="muted small">${esc(j.company)}, ${esc(j.location)} <span class="tag blue">${esc(j.type)}</span></div></div>${match}</div>
+    <p style="margin:10px 0">${esc(j.description)}</p>
+    <div>${tagsHtml(j.matched, "good")}${tagsHtml(j.missing || (j.matched ? [] : j.skills), j.matched ? "bad" : "")}</div>
+    <a class="btn sm" style="margin-top:10px" href="${esc(safeUrl(j.apply_url))}" target="_blank" rel="noopener noreferrer">Apply on company site</a></div>`;
+        }
+
+        async function load() {
+            $("noResume").classList.add("hidden");
+            try {
+                if (mode === "rec") {
+                    const d = await api("/api/jobs/recommended");
+                    if (!d.has_resume) { $("noResume").classList.remove("hidden"); $("list").innerHTML = ""; return; }
+                    $("list").innerHTML = d.jobs.map(card).join("") || `<p class="muted">No listings match your skills yet. Check All listings.</p>`;
+                } else {
+                    const d = await api(`/api/jobs?q=${encodeURIComponent($("q").value)}&type=${encodeURIComponent($("type").value)}`);
+                    $("list").innerHTML = d.jobs.map(card).join("") || `<p class="muted">No jobs found.</p>`;
+                }
+            } catch (e) { toast(e.message); }
+        }
+        function setMode(m) {
+            mode = m; $("tabRec").classList.toggle("on", m === "rec"); $("tabAll").classList.toggle("on", m === "all");
+            $("searchRow").classList.toggle("hidden", m === "rec"); load();
+        }
+        $("tabRec").onclick = () => setMode("rec"); $("tabAll").onclick = () => setMode("all");
+        let timer; $("q").oninput = () => { clearTimeout(timer); timer = setTimeout(load, 350); }; $("type").onchange = load;
+        load();
+    </script>
+</body>
+
+</html>

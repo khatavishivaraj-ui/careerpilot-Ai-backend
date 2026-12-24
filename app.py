@@ -1,4 +1,4 @@
-import config                      # must be first: loads the .env file
+﻿import config                      # must be first: loads the .env file
 from flask import Flask, jsonify
 from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
@@ -16,10 +16,6 @@ def create_app():
 
     for module in (auth, career, practice, jobs, dashboard, admin):
         app.register_blueprint(module.bp)
-
-    @app.get("/")
-    def health():
-        return jsonify(status="CareerPilot API is running")
 
     @app.errorhandler(ApiError)
     def api_error(e):
@@ -49,6 +45,20 @@ def create_app():
 
 
 app = create_app()
+
+import os
+from flask import send_from_directory
+
+FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend")
+
+@app.route("/")
+def home():
+    return send_from_directory(FRONTEND, "index.html")
+
+@app.route("/<path:filename>")
+def frontend_files(filename):
+    return send_from_directory(FRONTEND, filename)
+
 
 if __name__ == "__main__":
     app.run(debug=True)

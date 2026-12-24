@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mock Interview | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Mock Interview</h1>
+            <p>The interviewer asks five questions one at a time. Answer each one, read the feedback, then move on. You
+                get a summary at the end.</p>
+        </div>
+
+        <div class="card" id="setup">
+            <div class="error" id="error" role="alert"></div>
+            <div class="grid grid-2">
+                <div class="field"><label for="role">Role you are interviewing for</label><input id="role"
+                        maxlength="100" placeholder="Python Developer Intern"></div>
+                <div class="field"><label for="difficulty">Difficulty</label><select id="difficulty">
+                        <option>Easy</option>
+                        <option selected>Medium</option>
+                        <option>Hard</option>
+                    </select></div>
+            </div>
+            <button class="btn" id="start">Start interview</button>
+        </div>
+
+        <div class="card hidden" id="room">
+            <div class="row between" style="margin-bottom:10px"><b id="progress"></b><span class="small muted"
+                    id="roleLabel"></span></div>
+            <div class="bar"><i id="barFill" style="width:0"></i></div>
+            <div class="chat" id="chat" style="margin-top:16px" aria-live="polite"></div>
+            <div id="inputRow">
+                <textarea id="answer" rows="4" maxlength="3000" placeholder="Type your answer"
+                    aria-label="Your answer"></textarea>
+                <button class="btn" id="send" style="margin-top:10px">Send answer</button>
+            </div>
+        </div>
+        <div id="summary" class="hidden stack" style="margin-top:20px"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("mock");
+        let sid = null, total = 5;
+        const say = (cls, text) => {
+            const b = document.createElement("div"); b.className = "bubble " + cls; b.textContent = text;
+            $("chat").appendChild(b); $("chat").scrollTop = $("chat").scrollHeight;
+        };
+        const setProgress = (i) => { $("progress").textContent = `Question ${Math.min(i + 1, total)} of ${total}`; $("barFill").style.width = (i / total * 100) + "%"; };
+
+        $("start").onclick = async () => {
+            hideError("error");
+            const done = busy($("start"), "Preparing your interviewer...");
+            try {
+                const d = await api("/api/mock/start", { method: "POST", body: { role: $("role").value, difficulty: $("difficulty").value } });
+                sid = d.session_id; total = d.total;
+                $("roleLabel").textContent = $("role").value;
+                $("setup").classList.add("hidden"); $("room").classList.remove("hidden");
+                setProgress(0); say("ai", d.question);
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+
+        $("send").onclick = async () => {
+            const text = $("answer").value.trim();
+            if (!text) return toast("Type your answer first.");
+            const done = busy($("send"), "Reviewing your answer...");
+            say("me", text); $("answer").value = "";
+            try {
+                const d = await api("/api/mock/answer", { method: "POST", body: { session_id: sid, answer: text } });
+                say("fb", `Score ${d.evaluation.score}/10\n${d.evaluation.feedback}`);
+                if (d.done) {
+                    $("inputRow").classList.add("hidden"); setProgress(total); $("barFill").style.width = "100%";
+                    const s = d.summary;
+                    $("summary").innerHTML = `<div class="card row" style="gap:28px">${ringHtml(s.average * 10)}
+          <div style="flex:1;min-width:220px"><h2>Average score ${s.average} out of 10</h2><p class="muted">${esc(s.summary)}</p>
+          <a class="btn secondary" style="margin-top:12px" href="mock.html">Start another interview</a></div></div>
+        <div class="grid grid-2"><div class="card"><h3>What went well</h3>${listHtml(s.strengths, "good")}</div>
+        <div class="card"><h3>Work on next</h3>${listHtml(s.work_on, "bad")}</div></div>`;
+                    $("summary").classList.remove("hidden");
+                } else { setProgress(d.index); say("ai", d.next_question); }
+            } catch (e) { toast(e.message); $("answer").value = text; }
+            done();
+        };
+    </script>
+</body>
+
+</html>

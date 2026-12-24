@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ATS Checker | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>ATS Checker</h1>
+            <p>Paste a job description. We compare it with your saved resume and list the keywords an applicant tracking
+                system would look for.</p>
+        </div>
+
+        <div class="notice hidden" id="noResume">You have not uploaded a resume yet. <a href="resume.html">Upload it
+                first</a>, then come back.</div>
+        <div class="card">
+            <div class="error" id="error" role="alert"></div>
+            <div class="field"><label for="jd">Job description</label>
+                <textarea id="jd" rows="9" maxlength="6000"
+                    placeholder="Paste the full job description here"></textarea>
+            </div>
+            <button class="btn" id="btn">Check match</button>
+        </div>
+        <div id="result" class="hidden stack" style="margin-top:20px"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("ats");
+        api("/api/resume").then((d) => { if (!d.has_resume) $("noResume").classList.remove("hidden"); }).catch(() => { });
+
+        $("btn").onclick = async () => {
+            hideError("error");
+            const done = busy($("btn"), "Checking...");
+            try {
+                const d = await api("/api/ats/check", { method: "POST", body: { job_description: $("jd").value } });
+                $("result").innerHTML = `
+      <div class="card row" style="gap:28px">${ringHtml(d.match_percent)}
+        <div style="flex:1;min-width:220px"><h2>${d.match_percent}% match</h2><p class="muted">${esc(d.summary)}</p></div></div>
+      <div class="grid grid-2">
+        <div class="card"><h3>Keywords you already have</h3><div style="margin-top:8px">${tagsHtml(d.matched_keywords, "good") || "<span class='muted'>None found</span>"}</div></div>
+        <div class="card"><h3>Missing keywords</h3><div style="margin-top:8px">${tagsHtml(d.missing_keywords, "bad") || "<span class='muted'>Nothing missing</span>"}</div></div>
+      </div>
+      <div class="card"><h3>How to improve your match</h3>${listHtml(d.improvements)}</div>`;
+                $("result").classList.remove("hidden");
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+    </script>
+</body>
+
+</html>

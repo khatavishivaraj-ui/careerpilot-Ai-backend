@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Coding Practice | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Coding Practice</h1>
+            <p>Pick a problem, write your solution, and get a review of correctness and complexity. Your code is
+                reviewed, not run, so test it on your own machine too.</p>
+        </div>
+
+        <div class="coding">
+            <div class="card" style="padding:0">
+                <div style="padding:14px"><select id="filter" aria-label="Filter by difficulty">
+                        <option value="">All difficulties</option>
+                        <option>Easy</option>
+                        <option>Medium</option>
+                        <option>Hard</option>
+                    </select></div>
+                <div class="plist" id="plist"></div>
+            </div>
+            <div>
+                <div class="card" id="empty">
+                    <p class="muted">Choose a problem from the list.</p>
+                </div>
+                <div class="stack hidden" id="work">
+                    <div class="card">
+                        <div class="row between">
+                            <h2 id="pTitle"></h2><span id="pTags"></span>
+                        </div>
+                        <p id="pDesc" style="margin:10px 0;white-space:pre-wrap"></p>
+                        <pre class="ex" id="pEx"></pre>
+                        <p class="small muted" id="pCon"></p>
+                    </div>
+                    <div class="card">
+                        <div class="error" id="error" role="alert"></div>
+                        <div class="field" style="max-width:220px"><label for="lang">Language</label><select id="lang">
+                                <option>Python</option>
+                                <option>Java</option>
+                                <option>C++</option>
+                                <option>JavaScript</option>
+                            </select></div>
+                        <textarea class="code" id="code" rows="14" maxlength="8000" spellcheck="false"
+                            aria-label="Your code" placeholder="Write your solution here"></textarea>
+                        <button class="btn" id="submit" style="margin-top:12px">Submit for review</button>
+                    </div>
+                    <div id="review" class="card hidden"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("coding");
+        let current = null;
+        const diffClass = { Easy: "good", Medium: "warn", Hard: "bad" };
+
+        async function loadList() {
+            try {
+                const list = await api("/api/coding/problems?difficulty=" + encodeURIComponent($("filter").value));
+                $("plist").innerHTML = list.map((p) => `<div class="pitem ${current === p.id ? "on" : ""}" data-id="${esc(p.id)}">
+      <b>${p.solved ? "✓ " : ""}${esc(p.title)}</b><div><span class="tag ${diffClass[p.difficulty] || ""}">${esc(p.difficulty)}</span><span class="tag">${esc(p.topic)}</span></div></div>`).join("")
+                    || `<p class="muted" style="padding:14px">No problems found.</p>`;
+            } catch (e) { toast(e.message); }
+        }
+        $("filter").onchange = loadList; loadList();
+
+        $("plist").addEventListener("click", async (e) => {
+            const item = e.target.closest(".pitem"); if (!item) return;
+            try {
+                const p = await api("/api/coding/problems/" + item.dataset.id);
+                current = p.id;
+                $("pTitle").textContent = p.title; $("pDesc").textContent = p.description; $("pEx").textContent = p.examples;
+                $("pCon").textContent = p.constraints ? "Constraints: " + p.constraints : "";
+                $("pTags").innerHTML = `<span class="tag ${diffClass[p.difficulty] || ""}">${esc(p.difficulty)}</span><span class="tag">${esc(p.topic)}</span>`;
+                $("code").value = ""; $("review").classList.add("hidden");
+                $("empty").classList.add("hidden"); $("work").classList.remove("hidden");
+                document.querySelectorAll(".pitem").forEach((n) => n.classList.toggle("on", n === item));
+            } catch (err) { toast(err.message); }
+        });
+
+        // Tab key inserts spaces instead of leaving the box
+        $("code").addEventListener("keydown", (e) => {
+            if (e.key !== "Tab") return; e.preventDefault();
+            const t = e.target, s = t.selectionStart; t.value = t.value.slice(0, s) + "    " + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4;
+        });
+
+        $("submit").onclick = async () => {
+            hideError("error");
+            if ($("code").value.trim().length < 10) return showError("error", "Write your solution first.");
+            const done = busy($("submit"), "Reviewing your code...");
+            try {
+                const d = await api("/api/coding/submit", { method: "POST", body: { problem_id: current, language: $("lang").value, code: $("code").value } });
+                const c = d.verdict === "Correct" ? "good" : d.verdict === "Partially correct" ? "warn" : "bad";
+                $("review").innerHTML = `<div class="row between"><h3>Review</h3><span class="tag ${c}">${esc(d.verdict)}, ${d.score}/100</span></div>
+      <p style="margin:10px 0">${esc(d.feedback)}</p>
+      <p class="small"><b>Time:</b> ${esc(d.time_complexity)} &nbsp; <b>Space:</b> ${esc(d.space_complexity)}</p>${listHtml(d.improvements)}`;
+                $("review").classList.remove("hidden");
+                if (d.verdict === "Correct") loadList();
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+    </script>
+</body>
+
+</html>

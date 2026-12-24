@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Aptitude Practice | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Aptitude Practice</h1>
+            <p>Timed tests with one minute per question. When time runs out the test submits itself.</p>
+        </div>
+
+        <div class="card" id="setup">
+            <div class="error" id="error" role="alert"></div>
+            <div class="grid grid-2">
+                <div class="field"><label for="topic">Topic</label><select id="topic">
+                        <option value="">Mixed</option>
+                        <option value="Quantitative">Quantitative</option>
+                        <option value="Reasoning">Logical reasoning</option>
+                        <option value="Verbal">Verbal</option>
+                    </select></div>
+                <div class="field"><label for="count">Number of questions</label><select id="count">
+                        <option>5</option>
+                        <option selected>10</option>
+                        <option>15</option>
+                        <option>20</option>
+                    </select></div>
+            </div>
+            <button class="btn" id="start">Start test</button>
+        </div>
+
+        <div id="test" class="hidden">
+            <div class="card row between" style="position:sticky;top:8px;z-index:5;margin-bottom:16px"><b
+                    id="count2"></b><span class="timer" id="timer" role="timer"></span>
+                <button class="btn" id="finish">Submit test</button>
+            </div>
+            <div id="qs" class="stack"></div>
+        </div>
+        <div id="result" class="hidden stack"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("aptitude");
+        let qs = [], left = 0, tick = null, submitted = false;
+        const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+
+        $("start").onclick = async () => {
+            hideError("error");
+            const done = busy($("start"), "Loading...");
+            try {
+                const d = await api(`/api/aptitude/test?topic=${encodeURIComponent($("topic").value)}&count=${$("count").value}`);
+                qs = d.questions; left = d.seconds; submitted = false;
+                $("count2").textContent = qs.length + " questions";
+                $("qs").innerHTML = qs.map((q, i) => `<div class="card"><p><b>${i + 1}.</b> ${esc(q.question)} <span class="tag">${esc(q.topic)}</span></p>
+      ${q.options.map((o, j) => `<label class="opt"><input type="radio" name="q${i}" value="${j}"><span>${esc(o)}</span></label>`).join("")}</div>`).join("");
+                $("setup").classList.add("hidden"); $("test").classList.remove("hidden");
+                tick = setInterval(() => {
+                    left--; $("timer").textContent = fmt(Math.max(left, 0)); $("timer").classList.toggle("low", left <= 30);
+                    if (left <= 0) finish();
+                }, 1000);
+                $("timer").textContent = fmt(left);
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+
+        async function finish() {
+            if (submitted) return; submitted = true; clearInterval(tick);
+            const answers = {};
+            qs.forEach((q, i) => { const c = document.querySelector(`input[name=q${i}]:checked`); answers[q.id] = c ? Number(c.value) : null; });
+            try {
+                const d = await api("/api/aptitude/submit", { method: "POST", body: { answers } });
+                $("test").classList.add("hidden");
+                $("result").innerHTML = `<div class="card row" style="gap:28px">${ringHtml(d.percent)}
+        <div><h2>You scored ${d.score} out of ${d.total}</h2><a class="btn secondary" style="margin-top:12px" href="aptitude.html">Take another test</a></div></div>` +
+                    d.details.map((q, i) => `<div class="card"><p><b>${i + 1}.</b> ${esc(q.question)}</p>
+        ${q.options.map((o, j) => `<div class="opt ${j === q.correct ? "right" : j === q.chosen ? "wrong" : ""}">${esc(o)}${j === q.correct ? " (correct answer)" : j === q.chosen ? " (your answer)" : ""}</div>`).join("")}
+        ${q.chosen === null ? '<p class="small muted" style="margin-top:8px">You skipped this question.</p>' : ""}
+        <p class="small" style="margin-top:10px"><b>Why:</b> ${esc(q.explanation)}</p></div>`).join("");
+                $("result").classList.remove("hidden"); window.scrollTo(0, 0);
+            } catch (e) { submitted = false; toast(e.message); }
+        }
+        $("finish").onclick = () => { if (confirm("Submit your test now?")) finish(); };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Resume Analyzer | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Resume Analyzer</h1>
+            <p>Upload a PDF resume. Your email and phone number are removed before analysis and are not stored.</p>
+        </div>
+
+        <div class="card">
+            <div class="error" id="error" role="alert"></div>
+            <label class="drop" id="drop"><input type="file" id="file" accept="application/pdf,.pdf">
+                <b id="dropText">Choose a PDF or drop it here</b>
+                <div class="small muted">Text-based PDF, up to 5 MB and 6 pages</div>
+            </label>
+            <div class="row" style="margin-top:14px"><button class="btn" id="btn">Analyze resume</button>
+                <button class="btn secondary hidden" id="del">Delete saved resume</button>
+            </div>
+        </div>
+
+        <div id="result" class="hidden stack" style="margin-top:20px"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("resume");
+        const parts = [["skills", "Skills"], ["experience", "Experience"], ["projects", "Projects"], ["education", "Education"], ["formatting", "Formatting"]];
+
+        function render(a, meta) {
+            const [label] = levelOf(a.score);
+            $("result").innerHTML = `
+    <div class="card row" style="gap:28px">
+      ${ringHtml(a.score)}
+      <div style="flex:1;min-width:220px"><h2>Your resume scored ${a.score} out of 100.</h2>
+        <p class="muted" style="margin:6px 0">${esc(a.summary)}</p>
+        <span class="tag ${levelOf(a.score)[1]}">${label}</span>
+        <span class="small muted">${esc(meta.filename)}, analyzed ${timeAgo(meta.uploaded_at)}</span></div>
+    </div>
+    <div class="grid grid-5">${parts.map(([k, name]) => {
+                const v = a.breakdown[k], [lv, c] = levelOf(v);
+                return `<div class="tile"><b>${name}</b><span class="n">${v}</span><span class="tag ${c}">${lv}</span><div class="bar ${c}"><i style="width:${v}%"></i></div></div>`;
+            }).join("")}</div>
+    <div class="card"><h3>Skills found</h3><div style="margin-top:8px">${tagsHtml(a.skills_found, "blue") || "<span class='muted'>None detected</span>"}</div></div>
+    <div class="grid grid-3">
+      <div class="card"><h3>Strengths</h3>${listHtml(a.strengths, "good")}</div>
+      <div class="card"><h3>Weaknesses</h3>${listHtml(a.weaknesses, "bad")}</div>
+      <div class="card"><h3>How to improve</h3>${listHtml(a.suggestions)}</div>
+    </div>`;
+            $("result").classList.remove("hidden");
+            $("del").classList.remove("hidden");
+        }
+
+        (async () => {   // show the saved analysis if there is one
+            try { const d = await api("/api/resume"); if (d.has_resume) render(d.analysis, d); } catch (e) { toast(e.message); }
+        })();
+
+        const file = $("file"), drop = $("drop");
+        file.onchange = () => { $("dropText").textContent = file.files[0] ? file.files[0].name : "Choose a PDF or drop it here"; };
+        ["dragover", "dragenter"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+        ["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, () => drop.classList.remove("over")));
+        drop.addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) { file.files = e.dataTransfer.files; file.onchange(); } });
+
+        $("btn").onclick = async () => {
+            hideError("error");
+            if (!file.files[0]) return showError("error", "Choose a PDF file first.");
+            if (file.files[0].size > 5 * 1024 * 1024) return showError("error", "File is larger than 5 MB.");
+            const done = busy($("btn"), "Analyzing, this takes about 15 seconds...");
+            const fd = new FormData(); fd.append("resume", file.files[0]);
+            try { const d = await api("/api/resume/upload", { method: "POST", form: fd }); render(d.analysis, d); }
+            catch (e) { showError("error", e.message); }
+            done();
+        };
+        $("del").onclick = async () => {
+            if (!confirm("Delete your saved resume? ATS checks and job matching need it.")) return;
+            try { await api("/api/resume", { method: "DELETE" }); location.reload(); } catch (e) { toast(e.message); }
+        };
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Profile and Settings | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Profile and Settings</h1>
+            <p>Your target role helps with the dashboard suggestions. Nothing here is shared with other students.</p>
+        </div>
+        <div class="notice hidden" id="newMsg">Account created. Fill in your profile to finish step two of your flight
+            plan.</div>
+
+        <form class="card" id="f" style="max-width:640px">
+            <div class="error" id="error" role="alert"></div>
+            <div class="field"><label for="name">Full name</label><input id="name" maxlength="80" required></div>
+            <div class="field"><label>Email</label><input id="email" disabled></div>
+            <div class="grid grid-2">
+                <div class="field"><label for="college">College</label><input id="college" maxlength="120"></div>
+                <div class="field"><label for="branch">Branch</label><input id="branch" maxlength="80"
+                        placeholder="CSE"></div>
+                <div class="field"><label for="year">Year</label><select id="year">
+                        <option value="">Select</option>
+                        <option>1st year</option>
+                        <option>2nd year</option>
+                        <option>3rd year</option>
+                        <option>Final year</option>
+                        <option>Graduated</option>
+                    </select></div>
+                <div class="field"><label for="target">Target role</label><input id="target" maxlength="100"
+                        placeholder="Python Developer Intern"></div>
+            </div>
+            <button class="btn" id="save">Save profile</button>
+        </form>
+
+        <div class="card" style="max-width:640px;margin-top:24px;border-color:#f0c0cb">
+            <h3>Delete my account</h3>
+            <p class="muted small" style="margin:6px 0 12px">This permanently removes your account, resume, test results
+                and interview history. It cannot be undone.</p>
+            <div class="field" style="max-width:300px"><label for="delPw">Confirm with your password</label><input
+                    type="password" id="delPw" autocomplete="current-password"></div>
+            <button class="btn danger" id="del">Delete account and all data</button>
+        </div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("profile");
+        if (location.search.includes("new=1")) $("newMsg").classList.remove("hidden");
+        (async () => {
+            try {
+                const u = await api("/api/me"), p = u.profile || {};
+                $("name").value = u.name; $("email").value = u.email;
+                $("college").value = p.college || ""; $("branch").value = p.branch || "";
+                $("year").value = p.year || ""; $("target").value = p.target_role || "";
+            } catch (e) { toast(e.message); }
+        })();
+        $("f").addEventListener("submit", async (e) => {
+            e.preventDefault(); hideError("error");
+            const done = busy($("save"), "Saving...");
+            try {
+                const u = await api("/api/profile", {
+                    method: "PUT", body: {
+                        name: $("name").value, college: $("college").value,
+                        branch: $("branch").value, year: $("year").value, target_role: $("target").value
+                    }
+                });
+                localStorage.setItem(USER_KEY, JSON.stringify(u)); toast("Profile saved", "ok");
+            } catch (err) { showError("error", err.message); }
+            done();
+        });
+        $("del").onclick = async () => {
+            if (!$("delPw").value) return toast("Enter your password to confirm.");
+            if (!confirm("Delete your account and all your data permanently?")) return;
+            try { await api("/api/account", { method: "DELETE", body: { password: $("delPw").value } }); logout(); }
+            catch (e) { toast(e.message); }
+        };
+    </script>
+</body>
+
+</html>

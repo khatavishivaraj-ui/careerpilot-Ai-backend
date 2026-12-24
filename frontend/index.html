@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Placement preparation, planned | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <header class="pub-nav">
+        <a class="brand" href="index.html">Career<i>Pilot</i> AI</a>
+        <a href="login.html">Login</a>
+        <a class="btn" href="register.html">Create account</a>
+    </header>
+
+    <section class="hero">
+        <div>
+            <h1>Know exactly where your resume stands before the recruiter does.</h1>
+            <p class="lead">Upload your resume, compare it with a real job description, practise interviews and aptitude
+                tests, and see which internships fit your skills.</p>
+            <div class="row"><a class="btn" href="register.html">Start free</a><a class="btn secondary"
+                    href="login.html">I already have an account</a></div>
+        </div>
+        <div class="card demo" aria-label="Sample resume score">
+            <div class="row" style="gap:24px">
+                <div class="ring warn" style="--v:78"><span>78</span></div>
+                <div>
+                    <h3>Your resume scored 78 out of 100</h3>
+                    <p class="muted small">Sample result. Strong skills, thin on project detail.</p>
+                </div>
+            </div>
+            <div class="stack" style="margin-top:22px">
+                <div>
+                    <div class="row between small"><b>Skills</b><span>92</span></div>
+                    <div class="bar good"><i style="width:92%"></i></div>
+                </div>
+                <div>
+                    <div class="row between small"><b>Projects</b><span>61</span></div>
+                    <div class="bar warn"><i style="width:61%"></i></div>
+                </div>
+                <div>
+                    <div class="row between small"><b>Experience</b><span>48</span></div>
+                    <div class="bar bad"><i style="width:48%"></i></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features">
+        <div class="grid grid-3">
+            <div class="card">
+                <h3>Resume Analyzer</h3>
+                <p class="muted">A score with a breakdown for skills, projects, experience, education and formatting.
+                </p>
+            </div>
+            <div class="card">
+                <h3>ATS Checker and Skill Gap</h3>
+                <p class="muted">See which keywords from a job description your resume is missing, and a weekly plan to
+                    close the gap.</p>
+            </div>
+            <div class="card">
+                <h3>Interview Practice</h3>
+                <p class="muted">Practise Python, DBMS and HR questions, or run a five-question mock interview with
+                    feedback.</p>
+            </div>
+            <div class="card">
+                <h3>Coding Practice</h3>
+                <p class="muted">Solve problems in Python, Java, C++ or JavaScript and get a code review on each
+                    attempt.</p>
+            </div>
+            <div class="card">
+                <h3>Timed Aptitude Tests</h3>
+                <p class="muted">Quantitative, reasoning and verbal questions with a countdown and explanations.</p>
+            </div>
+            <div class="card">
+                <h3>Matched Jobs</h3>
+                <p class="muted">Internships and jobs ranked by how many of the required skills your resume already
+                    shows.</p>
+            </div>
+        </div>
+    </section>
+    <footer class="pub">CareerPilot AI. Your resume text is stored without your email and phone number.</footer>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script>if (getToken()) document.querySelector(".pub-nav .btn").outerHTML = '<a class="btn" href="dashboard.html">Open dashboard</a>';</script>
+</body>
+
+</html>

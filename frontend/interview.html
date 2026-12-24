@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Interview Practice | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Interview Practice</h1>
+            <p>Pick a role and topic, read the questions, then type your answer to any of them to get a score and a
+                stronger sample answer.</p>
+        </div>
+
+        <div class="card">
+            <div class="error" id="error" role="alert"></div>
+            <div class="grid grid-3">
+                <div class="field"><label for="role">Role</label><input id="role" maxlength="100"
+                        placeholder="Python Developer"></div>
+                <div class="field"><label for="category">Topic</label><select id="category">
+                        <option>Technical</option>
+                        <option>HR</option>
+                        <option>DBMS</option>
+                        <option>DSA</option>
+                        <option>Python</option>
+                        <option>Java</option>
+                        <option>OOP</option>
+                        <option>Operating Systems</option>
+                    </select></div>
+                <div class="field"><label for="difficulty">Difficulty</label><select id="difficulty">
+                        <option>Easy</option>
+                        <option selected>Medium</option>
+                        <option>Hard</option>
+                    </select></div>
+            </div>
+            <button class="btn" id="genBtn">Generate questions</button>
+        </div>
+        <div id="questions" class="stack" style="margin-top:20px"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("interview");
+        let questions = [];
+
+        $("genBtn").onclick = async () => {
+            hideError("error");
+            const done = busy($("genBtn"), "Generating...");
+            try {
+                const d = await api("/api/interview/questions", {
+                    method: "POST",
+                    body: { role: $("role").value, category: $("category").value, difficulty: $("difficulty").value }
+                });
+                questions = d.questions;
+                $("questions").innerHTML = questions.map((q, i) => `
+      <div class="card q"><p><b>${i + 1}.</b> ${esc(q)}</p>
+        <textarea rows="4" maxlength="3000" style="margin:10px 0" placeholder="Type your answer here" aria-label="Answer ${i + 1}"></textarea>
+        <button class="btn sm" data-i="${i}">Get feedback</button><div class="notice hidden" style="margin:14px 0 0;background:#eef4ff"></div></div>`).join("");
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+
+        $("questions").addEventListener("click", async (e) => {
+            if (e.target.dataset.i === undefined) return;
+            const card = e.target.closest(".q"), answer = card.querySelector("textarea").value.trim();
+            if (!answer) return toast("Type an answer first.");
+            const done = busy(e.target, "Reviewing...");
+            try {
+                const d = await api("/api/interview/feedback", {
+                    method: "POST",
+                    body: { role: $("role").value, question: questions[e.target.dataset.i], answer }
+                });
+                const box = card.querySelector(".notice");
+                box.innerHTML = `<b>Score: ${d.score}/10</b><p style="margin:6px 0">${esc(d.feedback)}</p><p><b>A stronger answer:</b> ${esc(d.better_answer)}</p>`;
+                box.classList.remove("hidden");
+            } catch (err) { toast(err.message); }
+            done();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Dashboard | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1 id="welcome">Welcome</h1>
+            <p>Here is where your preparation stands today.</p>
+        </div>
+
+        <div class="grid grid-3">
+            <a class="card action" href="resume.html">
+                <div class="ico">📄</div><b>Analyze your resume</b><span>Get a score and a list of fixes</span>
+            </a>
+            <a class="card action" href="mock.html">
+                <div class="ico">🎤</div><b>Run a mock interview</b><span>Five questions with feedback</span>
+            </a>
+            <a class="card action" href="jobs.html">
+                <div class="ico">💼</div><b>See matched jobs</b><span>Ranked by your skills</span>
+            </a>
+        </div>
+
+        <div class="card next" id="next" style="margin-top:16px"></div>
+
+        <h2 class="section">Your progress to date</h2>
+        <div class="grid grid-4" id="stats"></div>
+
+        <div class="split" style="margin-top:16px">
+            <div class="card">
+                <h3 style="margin-bottom:16px">Flight plan</h3>
+                <div class="timeline" id="timeline"></div>
+            </div>
+            <div class="card">
+                <h3 style="margin-bottom:10px">Recent activity</h3>
+                <div id="recent"></div>
+            </div>
+        </div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("dashboard");
+        const stat = (value, label) => `<div class="card stat"><b>${value}</b><span>${label}</span></div>`;
+        (async () => {
+            try {
+                const d = await api("/api/dashboard");
+                $("welcome").textContent = "Welcome, " + d.name;
+                $("next").innerHTML = d.next
+                    ? `<h3>Next step: ${esc(d.next.label)}</h3><p>${esc(d.next.hint)}</p><a class="btn" style="margin-top:12px" href="${esc(d.next.link)}">Go to ${esc(d.next.label)}</a>`
+                    : `<h3>Every step is done</h3><p>Keep practising. Repeat mock interviews and aptitude tests to raise your scores.</p>`;
+                const s = d.stats;
+                $("stats").innerHTML =
+                    stat(d.progress_percent + "%", "Flight plan complete") +
+                    stat(d.readiness === null ? "-" : d.readiness, "Readiness score (0-100)") +
+                    stat(s.resume_score === null ? "-" : s.resume_score, "Resume score") +
+                    stat(s.interviews, "Interview answers reviewed") +
+                    stat(s.aptitude_avg === null ? "-" : s.aptitude_avg + "%", "Aptitude average") +
+                    stat(s.coding_solved, "Coding problems solved") +
+                    stat(s.ats_checks, "ATS checks run") +
+                    stat(s.jobs_matched, "Jobs matched to you");
+                let nowSet = false;
+                $("timeline").innerHTML = d.steps.map((st) => {
+                    const cls = st.done ? "done" : (!nowSet && (nowSet = true) ? "now" : "");
+                    return `<div class="step ${cls}"><div class="dot">${st.done ? "✓" : ""}</div><a href="${esc(st.link)}">${esc(st.label)}</a></div>`;
+                }).join("");
+                $("recent").innerHTML = d.recent.length
+                    ? d.recent.map((r) => `<div class="row between" style="padding:9px 0;border-bottom:1px solid #eef2f8">
+          <div><b>${esc(r.label)}</b><div class="small muted">${esc(r.detail)}</div></div>
+          <span class="small muted">${timeAgo(r.created_at)}</span></div>`).join("")
+                    : `<p class="muted">Nothing yet. Upload your resume to get started.</p>`;
+            } catch (e) { toast(e.message); }
+        })();
+    </script>
+</body>
+
+</html>

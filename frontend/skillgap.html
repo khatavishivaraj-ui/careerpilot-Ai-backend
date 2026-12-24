@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Skill Gap | CareerPilot AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+    <div id="content">
+        <div class="page-head">
+            <h1>Skill Gap Analyzer</h1>
+            <p>Tell us the role you want. We compare it with your saved resume and build a week-by-week plan for the
+                skills you are missing.</p>
+        </div>
+
+        <div class="notice hidden" id="noResume">You have not uploaded a resume yet. <a href="resume.html">Upload it
+                first</a>, then come back.</div>
+        <div class="card">
+            <div class="error" id="error" role="alert"></div>
+            <div class="field"><label for="role">Target role</label><input id="role" maxlength="100"
+                    placeholder="For example: Python Developer Intern"></div>
+            <div class="field"><label for="jd">Job description (optional)</label><textarea id="jd" rows="4"
+                    maxlength="6000" placeholder="Paste it for a more exact result"></textarea></div>
+            <button class="btn" id="btn">Find my skill gap</button>
+        </div>
+        <div id="result" class="hidden stack" style="margin-top:20px"></div>
+    </div>
+    <script src="js/config.js"></script>
+    <script src="js/api.js"></script>
+    <script src="js/layout.js"></script>
+    <script>
+        mountLayout("skillgap");
+        api("/api/resume").then((d) => { if (!d.has_resume) $("noResume").classList.remove("hidden"); }).catch(() => { });
+        const prio = { High: "bad", Medium: "warn", Low: "" };
+
+        $("btn").onclick = async () => {
+            hideError("error");
+            const done = busy($("btn"), "Analyzing...");
+            try {
+                const d = await api("/api/skillgap", { method: "POST", body: { target_role: $("role").value, job_description: $("jd").value } });
+                $("result").innerHTML = `
+      <div class="card"><h2>${esc($("role").value)}</h2><p class="muted" style="margin:6px 0 12px">${esc(d.summary)}</p>
+        <h3>Skills you already have</h3><div style="margin-top:8px">${tagsHtml(d.have_skills, "good") || "<span class='muted'>None matched</span>"}</div></div>
+      <div class="card"><h3>Skills to learn</h3>${d.missing_skills.map((m) => `
+        <div style="padding:10px 0;border-bottom:1px solid #eef2f8"><b>${esc(m.skill)}</b> <span class="tag ${prio[m.priority] || ""}">${esc(m.priority)} priority</span>
+        <div class="small muted">${esc(m.reason)}</div></div>`).join("")}</div>
+      <div class="card"><h3>Learning plan</h3><div class="timeline" style="margin-top:14px">${d.learning_plan.map((w) => `
+        <div class="step"><div class="dot"></div><div><b>Week ${esc(w.week)}: ${esc(w.focus)}</b><div class="small muted">${esc(w.tasks)}</div></div></div>`).join("")}</div></div>`;
+                $("result").classList.remove("hidden");
+            } catch (e) { showError("error", e.message); }
+            done();
+        };
+    </script>
+</body>
+
+</html>
